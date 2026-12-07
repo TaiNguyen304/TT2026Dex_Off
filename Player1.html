@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <script>
+        document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'F12' || e.keyCode === 123) { e.preventDefault(); return false; }
+            const key = e.key ? e.key.toLowerCase() : '';
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'i' || key === 'j' || key === 'c' || e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) {
+                e.preventDefault(); return false;
+            }
+            if ((e.ctrlKey || e.metaKey) && (key === 'u' || key === 's' || e.keyCode === 85 || e.keyCode === 83)) {
+                e.preventDefault(); return false;
+            }
+        });
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thử Thách 2026 - Thí sinh 1</title>
+    <style>
+        :root {
+            --blue: blue;
+            --aqua: aqua;
+            --yellow: yellow;
+            --green: green;
+            --red: red;
+            --pink: #ff69b4;
+            --purple: purple;
+            --lime: #39ff14;
+            --orange: orange;
+            --black: #000000;
+            --white: #ffffff;
+        }
+
+        @font-face {
+            font-family: 'Noto Sans Black';
+            src: url('NotoSans-Bold.ttf') format('truetype');
+            font-weight: bold;
+            font-style: normal;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'Noto Sans Black', sans-serif !important;
+            font-weight: bold !important;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            background: var(--black);
+            color: var(--white);
+        }
+
+        /* 80% Left Viewer Frame */
+        .viewer-container {
+            flex: 0 0 80%;
+            width: 80%;
+            height: 100vh;
+            position: relative;
+            background: var(--black);
+        }
+
+        .viewer-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+
+        /* 20% Right Controls Panel */
+        .player-panel {
+            flex: 0 0 20%;
+            width: 20%;
+            height: 100vh;
+            background: #0d1322;
+            border-left: 3px solid var(--aqua);
+            display: flex;
+            flex-direction: column;
+            padding: 14px;
+            gap: 12px;
+            overflow-y: auto;
+            box-shadow: -4px 0 15px rgba(0, 0, 0, 0.6);
+            transition: border-color 0.3s ease;
+        }
+
+        .player-bottom-group {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .player-header {
+            background: linear-gradient(135deg, #450a0a, #991b1b, #dc2626);
+            color: var(--white);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            border: 2px solid var(--aqua);
+            transition: border-color 0.3s ease;
+        }
+
+        .player-title {
+            font-size: 1.15rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #ffffff;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .player-status-badge {
+            font-size: 0.85rem;
+            margin-top: 4px;
+            color: #ffffff;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 3px 8px;
+            border-radius: 4px;
+            display: inline-block;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        .section-box {
+            background: #162036;
+            border: 2px solid #233559;
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .section-title {
+            font-size: 0.9rem;
+            color: var(--aqua);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .timer-badge {
+            font-size: 0.85rem;
+            color: var(--yellow);
+            background: var(--black);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--yellow);
+        }
+
+        .ans-textarea {
+            width: 100%;
+            background: #090e1a;
+            border: 2px solid var(--aqua);
+            border-radius: 6px;
+            color: var(--white);
+            padding: 8px 10px;
+            font-size: 1rem;
+            resize: none;
+            outline: none;
+            min-height: 70px;
+            text-transform: uppercase;
+            transition: border-color 0.2s;
+        }
+
+        .ans-textarea:focus {
+            border-color: var(--lime);
+            box-shadow: 0 0 8px var(--lime);
+        }
+
+        .ans-textarea:disabled {
+            background: #111827;
+            border-color: #374151;
+            color: #6b7280;
+            cursor: not-allowed;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 12px 10px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1rem;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-action:hover:not(:disabled), button:hover:not(:disabled) {
+            background: var(--orange) !important;
+            color: var(--black) !important;
+            font-weight: bold !important;
+            transform: translateY(-1px);
+        }
+
+        .btn-action:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .btn-action:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            filter: grayscale(0.6);
+        }
+
+        .btn-send {
+            background: var(--lime);
+            color: var(--black);
+        }
+
+        .btn-bell {
+            background: var(--pink);
+            color: #000000;
+            padding: 16px 10px;
+            font-size: 1.15rem;
+            box-shadow: 0 4px 10px rgba(255, 0, 204, 0.3);
+        }
+
+        .btn-star {
+            background: var(--yellow);
+            color: var(--black);
+            padding: 16px 10px;
+            font-size: 1.15rem;
+            box-shadow: 0 4px 10px rgba(255, 255, 0, 0.3);
+        }
+
+        .info-subtext {
+            font-size: 0.8rem;
+            color: var(--white);
+            line-height: 1.3;
+            background: #090e1a;
+            padding: 6px 8px;
+            border-radius: 4px;
+            border-left: 3px solid var(--aqua);
+        }
+
+        .status-2lines {
+            height: calc(2 * 1.3 * 0.8rem + 12px);
+            min-height: calc(2 * 1.3 * 0.8rem + 12px);
+            max-height: calc(2 * 1.3 * 0.8rem + 12px);
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            overflow: hidden;
+        }
+
+        .status-text-wrap {
+            width: 100%;
+            line-height: 1.3;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .status-blank-line {
+            line-height: 1.3;
+            user-select: none;
+        }
+
+        .last-ans-text {
+            color: var(--lime);
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+
+        .status-pill {
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .status-locked {
+            background: var(--red);
+            color: var(--white);
+        }
+
+        .status-open {
+            background: var(--lime);
+            color: var(--black);
+        }
+    </style>
+</head>
+<body>
+    <!-- Left 80% Viewer -->
+    <div class="viewer-container">
+        <iframe id="viewerFrame" class="viewer-iframe" src="/Viewer.html"></iframe>
+    </div>
+
+    <!-- Right 20% Player Controls -->
+    <div class="player-panel">
+        <div class="player-header" id="playerHeader">
+            <div class="player-title" id="playerTitle">THÍ SINH 1</div>
+            <div class="player-status-badge" id="roundBadge">Đang chờ...</div>
+        </div>
+
+        <!-- 1. Section: Nhập câu trả lời -->
+        <div class="section-box">
+            <div class="section-title">
+                <span>CÂU TRẢ LỜI</span>
+                <span id="ansTimerBadge" class="status-pill status-locked">ĐÃ KHÓA</span>
+            </div>
+            <textarea id="ansInput" class="ans-textarea" placeholder="Ô trả lời đang bị khóa..." disabled rows="3"></textarea>
+            <button id="btnSend" class="btn-action btn-send" disabled>
+                GỬI ĐÁP ÁN (ENTER)
+            </button>
+            <div class="info-subtext status-2lines" id="ansHistory">
+                <div id="ansTextWrap" class="status-text-wrap">Đáp án gửi: <span class="last-ans-text" id="lastAnsVal">(chưa có)</span></div>
+            </div>
+        </div>
+
+        <!-- Bottom Group: Chuông và Sao đẩy sát đáy -->
+        <div class="player-bottom-group">
+            <!-- 2. Section: Nút bấm chuông -->
+            <div class="section-box">
+                <div class="section-title">
+                    <span>CHUÔNG</span>
+                    <span id="bellStatusBadge" class="status-pill status-locked">ĐANG KHÓA</span>
+                </div>
+                <button id="btnBell" class="btn-action btn-bell" disabled>
+                    🔔 BẤM CHUÔNG
+                </button>
+                <div class="info-subtext status-2lines" id="bellHistory">
+                    <div id="bellTextWrap" class="status-text-wrap">Trạng thái chuông: <span id="bellStatusText">Đang khóa</span></div>
+                    <div id="bellBlankLine" class="status-blank-line" style="display:none;">&nbsp;</div>
+                </div>
+            </div>
+
+            <!-- 3. Section: Nút Chọn Sao -->
+            <div class="section-box">
+                <div class="section-title">
+                    <span>NGÔI SAO HY VỌNG</span>
+                    <span id="starStatusBadge" class="status-pill status-locked">ĐANG KHÓA</span>
+                </div>
+                <button id="btnStar" class="btn-action btn-star" disabled>
+                    ⭐ CHỌN SAO
+                </button>
+                <div class="info-subtext status-2lines" id="starHistory">
+                    <div id="starTextWrap" class="status-text-wrap">Trạng thái sao: <span id="starStatusText">Đang khóa</span></div>
+                    <div id="starBlankLine" class="status-blank-line" style="display:none;">&nbsp;</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Socket.IO Client -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/crypto-helper.js"></script>
+    <script>
+        function disableDevTools() {
+            document.addEventListener('contextmenu', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }, true);
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'F12' || e.keyCode === 123) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+                const key = e.key ? e.key.toLowerCase() : '';
+                if ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === 'i' || key === 'j' || key === 'c' || key === 'k' || key === 'e' || e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67 || e.keyCode === 75 || e.keyCode === 69)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+                if ((e.ctrlKey || e.metaKey) && (key === 'u' || key === 's' || e.keyCode === 85 || e.keyCode === 83)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            }, true);
+
+            document.addEventListener('dragstart', function (e) {
+                e.preventDefault();
+            });
+
+            document.addEventListener('selectstart', function (e) {
+                e.preventDefault();
+                return false;
+            }, true);
+        }
+        disableDevTools();
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomId = urlParams.get('roomid');
+        const auth = urlParams.get('auth');
+
+        if (!roomId || !auth) {
+            window.location.href = 'index.html';
+        }
+
+        const socketHost = (window.location.origin && window.location.origin !== 'null' && !window.location.origin.includes('file://'))
+          ? window.location.origin
+          : 'https://tt2026dex-off.onrender.com';
+
+        const viewerFrame = document.getElementById('viewerFrame');
+        if (viewerFrame) {
+            viewerFrame.src = `${socketHost}/Viewer.html?roomid=${encodeURIComponent(roomId)}`;
+        }
+
+        const PLAYER_INDEX = 0; // Thí sinh 1
+        const socket = io(socketHost, { transports: ['websocket', 'polling'] });
+
+        if (window.AsymCrypto) {
+            window.AsymCrypto.setupSecureSocket(socket);
+        }
+
+        // Server Time Synchronization
+        let serverTimeOffset = 0;
+
+        function syncTimeWithServer() {
+            const clientSendTime = Date.now();
+            socket.emit('syncTime', { clientTime: clientSendTime }, (response) => {
+                if (response && response.serverTime) {
+                    const clientRecvTime = Date.now();
+                    const roundTrip = clientRecvTime - clientSendTime;
+                    serverTimeOffset = (response.serverTime + (roundTrip / 2)) - clientRecvTime;
+                    console.log('[Player 1 Time Sync] Offset:', serverTimeOffset, 'ms, RoundTrip:', roundTrip, 'ms');
+                }
+            });
+        }
+
+        function getServerTime() {
+            return Date.now() + serverTimeOffset;
+        }
+
+        socket.on('connect', async () => {
+            syncTimeWithServer();
+            const pubKey = window.AsymCrypto ? await window.AsymCrypto.getPublicKey() : null;
+            socket.emit('joinRoom', { roomId, auth, role: 'player', playerIndex: PLAYER_INDEX, publicKey: pubKey }, (res) => {
+                if (!res || !res.success) {
+                    alert(res ? res.message : 'Truy cập không hợp lệ!');
+                    window.location.href = 'index.html';
+                }
+            });
+        });
+        socket.on('authError', (data) => {
+            alert(data && data.message ? data.message : 'Xác thực thất bại!');
+            window.location.href = 'index.html';
+        });
+        setInterval(syncTimeWithServer, 30000);
+
+        // Local state
+        let playerName = "Người 1";
+        let currentView = "opening";
+        let ansOpen = false;
+        let ansRound = null;
+        let ansStartTime = 0;
+        let ansDuration = 15;
+        let ansInterval = null;
+
+        let bellOpen = false;
+        let bellRound = null;
+        let bellStartTime = 0;
+        let bellAccumulatedTime = 0;
+        let bellDuration = 15;
+        let hasRung = false;
+
+        let starOpen = false;
+        let hasChosenStar = false;
+
+        // DOM elements
+        const playerTitle = document.getElementById("playerTitle");
+        const roundBadge = document.getElementById("roundBadge");
+        const ansTimerBadge = document.getElementById("ansTimerBadge");
+        const ansInput = document.getElementById("ansInput");
+        const btnSend = document.getElementById("btnSend");
+        const lastAnsVal = document.getElementById("lastAnsVal");
+
+        const bellStatusBadge = document.getElementById("bellStatusBadge");
+        const btnBell = document.getElementById("btnBell");
+        const bellStatusText = document.getElementById("bellStatusText");
+
+        const starStatusBadge = document.getElementById("starStatusBadge");
+        const btnStar = document.getElementById("btnStar");
+        const starStatusText = document.getElementById("starStatusText");
+
+        // Sync with Game State
+        function applyGameState(state) {
+            if (!state) return;
+
+            if (state.playerNames && state.playerNames[PLAYER_INDEX]) {
+                playerName = state.playerNames[PLAYER_INDEX];
+                playerTitle.textContent = `${playerName} (TS ${PLAYER_INDEX + 1})`;
+            }
+
+            if (state.currentView) {
+                currentView = state.currentView;
+                updateRoundBadge(state.currentView);
+            }
+
+            let curAns = null;
+            if (currentView.startsWith('v1') && state.v1State && state.v1State.answers) {
+                curAns = state.v1State.answers[PLAYER_INDEX];
+            } else if (currentView.startsWith('v2') && state.v2State && state.v2State.answers) {
+                curAns = state.v2State.answers[PLAYER_INDEX];
+            } else if (currentView.startsWith('v3') && state.v3State && state.v3State.answers) {
+                curAns = state.v3State.answers[PLAYER_INDEX];
+            } else if (currentView.startsWith('vqphu') && state.vqphuState && state.vqphuState.answers) {
+                curAns = state.vqphuState.answers[PLAYER_INDEX];
+            }
+
+            if (curAns !== null && curAns !== undefined) {
+                const text = typeof curAns === 'object' ? (curAns.ans || '') : curAns;
+                const time = typeof curAns === 'object' ? (curAns.time || '') : '';
+                if (text) {
+                    lastAnsVal.textContent = `"${text}"${time ? ' (' + time + 's)' : ''}`;
+                } else {
+                    lastAnsVal.textContent = "(chưa có)";
+                }
+            }
+
+            if (state.playerInteraction) {
+                applyInteractionState(state.playerInteraction);
+            }
+        }
+
+        function updateRoundBadge(view) {
+            const pH = document.getElementById("playerHeader");
+            const pPanel = document.querySelector(".player-panel");
+            let roundColor = "var(--aqua)"; // Màn hình chờ: Xanh da trời
+
+            switch (view) {
+                case 'v1':
+                case 'v1_rieng':
+                case 'v1_chung':
+                case 'v1_answers':
+                    roundBadge.textContent = "Vòng 1: Nhập cuộc";
+                    roundColor = "var(--lime)"; // Vòng 1: Xanh lá
+                    break;
+                case 'v2':
+                case 'v2_answers':
+                case 'v2_board':
+                    roundBadge.textContent = "Vòng 2: Vượt lên";
+                    roundColor = "var(--yellow)"; // Vòng 2: Vàng
+                    break;
+                case 'v3':
+                case 'v3_board':
+                case 'v3_answers':
+                    roundBadge.textContent = "Vòng 3: Đối đầu";
+                    roundColor = "#c084fc"; // Vòng 3: Tím
+                    break;
+                case 'v4_board':
+                case 'v4':
+                case 'v4_answers':
+                    roundBadge.textContent = "Vòng 4: Vinh quang";
+                    roundColor = "var(--red)"; // Vòng 4: Đỏ
+                    break;
+                case 'vqphu':
+                case 'vqphu_answers':
+                    roundBadge.textContent = "Câu hỏi phụ";
+                    roundColor = "var(--orange)"; // Câu hỏi phụ: Viền màu cam
+                    break;
+                case 'scoreboard':
+                    roundBadge.textContent = "Tổng kết điểm";
+                    roundColor = "#0000ff"; // Tổng kết điểm: Viền màu #0000ff
+                    break;
+                default:
+                    roundBadge.textContent = "Màn hình chờ";
+                    roundColor = "var(--aqua)";
+                    break;
+            }
+
+            if (pH) pH.style.borderColor = roundColor;
+            if (pPanel) pPanel.style.borderLeftColor = roundColor;
+        }
+
+        function applyInteractionState(pi) {
+            if (!pi) return;
+
+            // 1. Answer interaction
+            if (pi.answer) {
+                const a = pi.answer;
+                if (a.open && (!ansOpen || (a.startTime && a.startTime !== ansStartTime))) {
+                    // Open answer
+                    ansOpen = true;
+                    ansRound = a.round;
+                    ansStartTime = a.startTime || getServerTime();
+                    ansDuration = a.duration || (ansRound === 'v2' ? 15 : ((ansRound === 'v4' || ansRound === 'vqphu') ? 20 : (ansRound === 'v1_chung' ? 10 : 15)));
+                    ansInput.disabled = false;
+                    btnSend.disabled = false;
+                    ansInput.value = "";
+                    ansInput.placeholder = "Nhập đáp án của bạn...";
+                    ansTimerBadge.className = "status-pill status-open";
+                    ansTimerBadge.textContent = `${ansDuration}.0s`;
+                    setTimeout(() => ansInput.focus(), 50);
+                    ansInput.focus();
+
+                    startAnsTimerLoop();
+                } else if (!a.open && ansOpen) {
+                    // Close answer
+                    ansOpen = false;
+                    ansInput.disabled = true;
+                    btnSend.disabled = true;
+                    ansInput.placeholder = "Ô trả lời đang bị khóa...";
+                    ansTimerBadge.className = "status-pill status-locked";
+                    ansTimerBadge.textContent = "ĐÃ KHÓA";
+                    if (ansInterval) clearInterval(ansInterval);
+                }
+            }
+
+            // 2. Bell interaction
+            if (pi.bell) {
+                const b = pi.bell;
+                bellRound = b.round;
+                const rungList = b.round === 'v4' ? (b.v4Rung || []) : (b.v2Rung || []);
+                hasRung = !!rungList[PLAYER_INDEX];
+
+                if (b.open && !hasRung && (!b.v4Locked || b.v4Winner === PLAYER_INDEX)) {
+                    bellOpen = true;
+                    bellStartTime = b.startTime || getServerTime();
+                    bellAccumulatedTime = b.accumulatedTime || 0;
+                    bellDuration = (b.round === 'v2') ? 999999 : (b.duration || 20);
+                    btnBell.disabled = false;
+                    bellStatusBadge.className = "status-pill status-open";
+                    bellStatusBadge.textContent = "ĐÃ MỞ";
+                    bellStatusText.textContent = "Đang mở";
+                } else {
+                    bellOpen = false;
+                    btnBell.disabled = true;
+                    bellStatusBadge.className = "status-pill status-locked";
+                    bellStatusBadge.textContent = "ĐANG KHÓA";
+
+                    if (hasRung) {
+                        bellStatusText.textContent = "Bạn đã bấm";
+                    } else if (b.v4Winner !== null && b.v4Winner !== undefined && b.v4Winner !== PLAYER_INDEX) {
+                        bellStatusText.textContent = `Thí sinh ${b.v4Winner + 1}`;
+                    } else {
+                        bellStatusText.textContent = "Đang khóa";
+                    }
+                }
+            }
+
+            // 3. Star interaction
+            if (pi.star) {
+                const s = pi.star;
+                const chosenList = s.chosen || [];
+                hasChosenStar = !!chosenList[PLAYER_INDEX];
+
+                if (s.open && !hasChosenStar) {
+                    starOpen = true;
+                    btnStar.disabled = false;
+                    starStatusBadge.className = "status-pill status-open";
+                    starStatusBadge.textContent = "ĐÃ MỞ";
+                    starStatusText.textContent = "Đang mở";
+                } else {
+                    starOpen = false;
+                    btnStar.disabled = true;
+                    starStatusBadge.className = "status-pill status-locked";
+                    starStatusBadge.textContent = "ĐANG KHÓA";
+
+                    if (hasChosenStar) {
+                        starStatusText.textContent = "Đã chọn sao";
+                    } else {
+                        starStatusText.textContent = "Đang khóa";
+                    }
+                }
+            }
+        }
+
+        function startAnsTimerLoop() {
+            if (ansInterval) clearInterval(ansInterval);
+            ansInterval = setInterval(() => {
+                if (!ansOpen) {
+                    clearInterval(ansInterval);
+                    return;
+                }
+                const now = getServerTime();
+                const elapsed = (now - ansStartTime) / 1000;
+                const remaining = Math.max(0, ansDuration - elapsed);
+                ansTimerBadge.className = "status-pill status-open";
+                ansTimerBadge.textContent = `${remaining.toFixed(1)}s`;
+                if (ansOpen && !ansInput.disabled && document.activeElement !== ansInput) {
+                    ansInput.focus();
+                }
+                if (remaining <= 0) {
+                    ansOpen = false;
+                    ansInput.disabled = true;
+                    btnSend.disabled = true;
+                    ansTimerBadge.className = "status-pill status-locked";
+                    ansTimerBadge.textContent = "HẾT GIỜ";
+                    clearInterval(ansInterval);
+                }
+            }, 100);
+        }
+
+        function enforceAnsFocus() {
+            if (ansOpen && !ansInput.disabled && document.activeElement !== ansInput) {
+                ansInput.focus();
+            }
+        }
+
+        ansInput.addEventListener('blur', () => {
+            if (ansOpen && !ansInput.disabled) {
+                setTimeout(enforceAnsFocus, 10);
+            }
+        });
+
+        window.addEventListener('focus', enforceAnsFocus);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                enforceAnsFocus();
+            }
+        });
+        document.addEventListener('click', enforceAnsFocus, true);
+        document.addEventListener('pointerdown', enforceAnsFocus, true);
+
+        // Submit Answer Logic
+        function submitAnswer() {
+            if (!ansOpen && ansInput.disabled) return;
+            const text = ansInput.value.trim().toUpperCase();
+            if (!text) return;
+
+            const now = getServerTime();
+            const rawElapsed = (now - ansStartTime) / 1000;
+            const elapsed = Math.min(ansDuration, Math.max(0, rawElapsed)).toFixed(2);
+
+            const activeRound = ansRound || (currentView.startsWith('v4') ? 'v4' : (currentView.startsWith('v3') ? 'v3' : (currentView.startsWith('vqphu') ? 'vqphu' : (currentView.startsWith('v1') ? 'v1_chung' : 'v2'))));
+
+            socket.emit('playerSubmitAnswer', {
+                playerIndex: PLAYER_INDEX,
+                round: activeRound,
+                text: text,
+                time: elapsed
+            });
+
+            lastAnsVal.textContent = `"${text}" (${elapsed}s)`;
+            ansInput.value = "";
+            ansInput.focus();
+        }
+
+        btnSend.addEventListener('click', submitAnswer);
+
+        ansInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                submitAnswer();
+            }
+        });
+
+        // Ring Bell Logic
+        btnBell.addEventListener('click', () => {
+            if (btnBell.disabled) return;
+
+            const now = getServerTime();
+            const rawElapsed = (now - bellStartTime) / 1000;
+            const activeRound = bellRound || (currentView.startsWith('v4') ? 'v4' : 'v2');
+
+            let elapsed;
+            if (activeRound === 'v2') {
+                elapsed = Math.max(0, rawElapsed).toFixed(3);
+            } else {
+                const currentElapsed = Math.min(bellDuration, Math.max(0, rawElapsed));
+                elapsed = (bellAccumulatedTime + currentElapsed).toFixed(3);
+            }
+
+            socket.emit('playerRingBell', {
+                playerIndex: PLAYER_INDEX,
+                round: activeRound,
+                time: elapsed
+            });
+
+            btnBell.disabled = true;
+            hasRung = true;
+            bellStatusText.textContent = `Bạn đã bấm chuông! (${elapsed}s)`;
+        });
+
+        // Choose Star Logic
+        btnStar.addEventListener('click', () => {
+            if (btnStar.disabled) return;
+
+            socket.emit('playerChooseStar', {
+                playerIndex: PLAYER_INDEX
+            });
+
+            btnStar.disabled = true;
+            hasChosenStar = true;
+            starStatusText.textContent = "Đã chọn Ngôi sao hy vọng!";
+        });
+
+        // Socket listeners
+        socket.on('initState', applyGameState);
+        socket.on('stateUpdated', applyGameState);
+        socket.on('playerInteractionUpdated', applyInteractionState);
+        socket.on('viewChanged', updateRoundBadge);
+        socket.on('questionClosed', () => {
+            lastAnsVal.textContent = "(chưa có)";
+            ansInput.value = "";
+            ansTimerBadge.className = "status-pill status-locked";
+            ansTimerBadge.textContent = "ĐÃ KHÓA";
+        });
+        socket.on('bellReset', () => {
+            hasRung = false;
+            bellAccumulatedTime = 0;
+            bellStatusText.textContent = "Đang khóa";
+        });
+        socket.on('playerBellTriggered', (data) => {
+            if (data.playerIndex === PLAYER_INDEX) {
+                bellStatusText.textContent = `Bạn đã bấm chuông! (${data.time}s)`;
+            } else if (data.round && String(data.round).startsWith('v4')) {
+                bellStatusText.textContent = `Thí sinh ${data.playerIndex + 1} đã bấm trước! (${data.time}s)`;
+            }
+            updateStatusLines();
+        });
+
+        let isUpdatingStatusLines = false;
+        function updateStatusLines() {
+            if (isUpdatingStatusLines) return;
+            isUpdatingStatusLines = true;
+            try {
+                const baseSize = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.8 || 12.8;
+                ['ans', 'bell', 'star'].forEach(prefix => {
+                    const wrap = document.getElementById(prefix + 'TextWrap');
+                    const blank = document.getElementById(prefix + 'BlankLine');
+                    if (blank) blank.style.display = 'none';
+                    if (!wrap || wrap.clientWidth <= 0) return;
+
+                    wrap.style.display = 'block';
+                    wrap.style.webkitLineClamp = 'unset';
+                    wrap.style.webkitBoxOrient = 'unset';
+                    wrap.style.overflow = 'visible';
+
+                    let size = baseSize;
+                    const minSize = 6;
+                    wrap.style.fontSize = size + 'px';
+
+                    while (size > minSize) {
+                        const lineH = size * 1.3;
+                        const max2LinesH = lineH * 2 + 2;
+                        if (wrap.scrollHeight <= max2LinesH && wrap.scrollWidth <= wrap.clientWidth + 1) {
+                            break;
+                        }
+                        size -= 0.5;
+                        wrap.style.fontSize = size + 'px';
+                    }
+
+                    const finalMaxH = size * 1.3 * 2 + 2;
+                    if (wrap.scrollHeight > finalMaxH) {
+                        wrap.style.display = '-webkit-box';
+                        wrap.style.webkitLineClamp = '2';
+                        wrap.style.webkitBoxOrient = 'vertical';
+                        wrap.style.overflow = 'hidden';
+                    }
+                });
+            } finally {
+                isUpdatingStatusLines = false;
+            }
+        }
+
+        const statusObserver = new MutationObserver(() => {
+            updateStatusLines();
+        });
+        if (lastAnsVal) statusObserver.observe(lastAnsVal, { childList: true, characterData: true, subtree: true });
+        if (bellStatusText) statusObserver.observe(bellStatusText, { childList: true, characterData: true, subtree: true });
+        if (starStatusText) statusObserver.observe(starStatusText, { childList: true, characterData: true, subtree: true });
+        window.addEventListener('resize', updateStatusLines);
+        setTimeout(updateStatusLines, 50);
+    </script>
+</body>
+</html>
