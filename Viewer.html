@@ -682,10 +682,10 @@
         }
 
         .v2-answers-side-img {
-            max-width: 180px;
-            max-height: 420px;
+            height: 548px;
             width: auto;
-            height: auto;
+            max-width: none;
+            max-height: none;
             object-fit: contain;
             flex-shrink: 0;
             animation: floatUpFromBottom 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
@@ -995,10 +995,10 @@
         }
 
         .v3-answers-side-img {
-            max-width: 180px;
-            max-height: 420px;
+            height: 548px;
             width: auto;
-            height: auto;
+            max-width: none;
+            max-height: none;
             object-fit: contain;
             flex-shrink: 0;
             animation: floatUpFromBottom 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
@@ -1468,7 +1468,7 @@
         </div>
 
         <!-- VIEW 9: V4 (VINH QUANG) -->
-        <div id="view-v4" class="view-panel hidden">
+        <div id="view-v4" class="view-panel hidden graphics-off">
             <div class="v2-top" id="v4Top">
                 <div class="v2-score-slot">
                     <div class="v2-player-box" id="v4box0">
@@ -1668,55 +1668,134 @@
 
         // Audio Objects Cache
         const audioCache = {};
+        const lastPlayTimestamps = {};
+        let lastChungSoundStartTime = 0;
+        let pendingBlockedSound = null;
+        let sharedAudioCtx = null;
 
-        function getAudio(soundName) {
-            if (!audioCache[soundName]) {
-                const audio = new Audio(encodeURI(soundName));
-                audio.preload = 'auto';
-                audioCache[soundName] = audio;
-            }
-            return audioCache[soundName];
-        }
-
-        // Global unlock on any user click in Viewer
-        let isAudioUnlocked = false;
-        function unlockAudio() {
-            if (isAudioUnlocked) return;
-            isAudioUnlocked = true;
+        const isPlayerViewerFrame = urlParams.get('muted') === '1' || (() => {
             try {
-                const sounds = ['5s Nhập cuộc.mp3', '10s Nhập cuộc.mp3', '15s Đối đầu.mp3', '15s Về Đích.mp3', 'AnswersShowing.mp3', 'GoiY.mp3', 'QuestionShowing.mp3', 'TongKetDiem.mp3', 'Bell V2.mp3', 'Star.mp3'];
-                sounds.forEach(s => {
-                    const a = getAudio(s);
-                    a.load();
-                });
-            } catch (e) {}
+                return !!(window.frameElement && window.frameElement.id === 'viewerFrame');
+            } catch (e) {
+                return false;
+            }
+        })();
+
+        function normalizeSoundName(soundName) {
+            return String(soundName || '').trim().normalize('NFC');
         }
+
+        function resolveSoundUrl(soundName, cacheBust = false) {
+            const name = normalizeSoundName(soundName);
+            const encoded = encodeURI(name);
+            const isFileOrigin = !window.location.origin || window.location.origin === 'null' || window.location.origin.includes('file://');
+            const base = isFileOrigin ? `${socketHost}/${encoded}` : encoded;
+            return cacheBust ? `${base}${base.includes('?') ? '&' : '?'}t=${Date.now()}` : base;
+        }
+
+        function getAudio(soundName, forceFresh = false) {
+            const key = normalizeSoundName(soundName);
+            const existing = audioCache[key];
+            if (forceFresh || (existing && (existing.error || existing.networkState === 3))) {
+                delete audioCache[key];
+            }
+            if (!audioCache[key]) {
+                const audio = new Audio(resolveSoundUrl(key, forceFresh));
+                audio.preload = 'auto';
+                audio.addEventListener('error', () => {
+                    if (audioCache[key] === audio) {
+                        delete audioCache[key];
+                    }
+                });
+                audioCache[key] = audio;
+            }
+            return audioCache[key];
+        }
+
+        // Global unlock on any user interaction in Viewer
+        function unlockAudio() {
+            if (isPlayerViewerFrame) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+                    if (sharedAudioCtx.state === 'suspended') {
+                        sharedAudioCtx.resume().catch(() => {});
+                    }
+                    const buffer = sharedAudioCtx.createBuffer(1, 1, 22050);
+                    const src = sharedAudioCtx.createBufferSource();
+                    src.buffer = buffer;
+                    src.connect(sharedAudioCtx.destination);
+                    src.start(0);
+                }
+            } catch (e) {}
+
+            if (pendingBlockedSound && (Date.now() - pendingBlockedSound.timestamp) < 12000) {
+                const pending = pendingBlockedSound;
+                pendingBlockedSound = null;
+                playSound(pending.soundData, pending.volume);
+            }
+        }
+        document.addEventListener('pointerdown', unlockAudio, { once: false });
         document.addEventListener('click', unlockAudio, { once: false });
         document.addEventListener('touchstart', unlockAudio, { once: false });
         document.addEventListener('keydown', unlockAudio, { once: false });
 
+        function attemptAudioPlay(audio, name, targetVolume, soundData, isRetry = false) {
+            audio.play().catch(err => {
+                if (err && err.name === 'NotAllowedError') {
+                    pendingBlockedSound = { soundData, volume: targetVolume, timestamp: Date.now() };
+                    console.log(`[Audio Autoplay Blocked] ${name}:`, err);
+                    return;
+                }
+                if (!isRetry) {
+                    const fresh = getAudio(name, true);
+                    fresh.muted = false;
+                    fresh.volume = targetVolume;
+                    const playFresh = () => {
+                        fresh.play().catch(e2 => console.log(`[Audio Play Retry Error] ${name}:`, e2));
+                    };
+                    if (fresh.readyState >= 2) {
+                        playFresh();
+                    } else {
+                        fresh.addEventListener('canplay', playFresh, { once: true });
+                        fresh.load();
+                    }
+                } else {
+                    console.log(`[Audio Play Error] ${name}:`, err);
+                }
+            });
+        }
+
         function playSound(soundData, volume) {
-            if (window.top !== window.self) return; // Mute sound when inside Player iframe!
+            if (isPlayerViewerFrame) return; // Mute sound when inside Player iframe!
             try {
-                let name = soundData;
+                let rawName = soundData;
                 let vol = volume;
                 let seekTime = undefined;
                 if (typeof soundData === 'object' && soundData !== null) {
-                    name = soundData.name;
+                    rawName = soundData.name;
                     vol = soundData.volume;
                     seekTime = soundData.seekTime;
                 }
+                const name = normalizeSoundName(rawName);
                 if (!name) return;
 
-                const audio = getAudio(name);
-
-                if (vol !== undefined) {
-                    audio.volume = vol;
-                } else if (name.includes('45Giay')) {
-                    audio.volume = 0.5;
-                } else {
-                    audio.volume = 1.0;
+                lastPlayTimestamps[name] = Date.now();
+                if (name === '10s.mp3' && latestViewerState && latestViewerState.v1State && latestViewerState.v1State.chungStartTime) {
+                    lastChungSoundStartTime = latestViewerState.v1State.chungStartTime;
                 }
+
+                const audio = getAudio(name);
+                audio.muted = false;
+
+                let targetVolume = 1.0;
+                if (vol !== undefined) {
+                    targetVolume = vol;
+                } else if (name.includes('45Giay')) {
+                    targetVolume = 0.5;
+                }
+                audio.volume = targetVolume;
 
                 if (seekTime !== undefined && typeof seekTime === 'number') {
                     const setTimeAndPlay = () => {
@@ -1725,7 +1804,7 @@
                                 audio.currentTime = seekTime;
                             }
                         } catch (e) {}
-                        audio.play().catch(e => console.log(`[Audio Play Error] ${name}:`, e));
+                        attemptAudioPlay(audio, name, targetVolume, soundData, false);
                     };
 
                     if (audio.readyState >= 1) {
@@ -1738,10 +1817,12 @@
                 } else {
                     if (typeof soundData === 'string' || (soundData && soundData.restart !== false)) {
                         try {
-                            audio.currentTime = 0;
+                            if (audio.readyState >= 1 && (audio.currentTime > 0 || audio.ended)) {
+                                audio.currentTime = 0;
+                            }
                         } catch (e) {}
                     }
-                    audio.play().catch(e => console.log(`[Audio Play Error] ${name}:`, e));
+                    attemptAudioPlay(audio, name, targetVolume, soundData, false);
                 }
             } catch (err) {
                 console.error("Audio error:", err);
@@ -1750,7 +1831,8 @@
 
         function pauseSound(soundName) {
             try {
-                let name = typeof soundName === 'object' && soundName !== null ? soundName.name : soundName;
+                const rawName = typeof soundName === 'object' && soundName !== null ? soundName.name : soundName;
+                const name = normalizeSoundName(rawName);
                 if (!name) return;
                 const audio = audioCache[name] || audioCache[encodeURI(name)];
                 if (audio) {
@@ -1761,7 +1843,8 @@
 
         function stopSound(soundName) {
             try {
-                let name = typeof soundName === 'object' && soundName !== null ? soundName.name : soundName;
+                const rawName = typeof soundName === 'object' && soundName !== null ? soundName.name : soundName;
+                const name = normalizeSoundName(rawName);
                 if (!name) return;
                 const audio = audioCache[name] || audioCache[encodeURI(name)];
                 if (audio) {
@@ -1774,6 +1857,7 @@
         }
 
         function stopAllSounds() {
+            pendingBlockedSound = null;
             Object.keys(audioCache).forEach(k => {
                 try {
                     audioCache[k].pause();
@@ -2020,10 +2104,22 @@
             }
         }
 
+        function syncAnswerSideImagesHeight() {
+            document.querySelectorAll('.v2-answers-container, .v3-answers-container').forEach(container => {
+                const img = container.querySelector('.v2-answers-side-img, .v3-answers-side-img');
+                const list = container.querySelector('.v2-answers-list, .v3-answers-list');
+                if (img && list && list.offsetHeight > 0) {
+                    img.style.height = list.offsetHeight + 'px';
+                    img.style.width = 'auto';
+                }
+            });
+        }
+
         function fitAllAnswersOneLine() {
             document.querySelectorAll('.v1-answer-text').forEach(el => fitAnswerTextOneLine(el, 21, 8));
             document.querySelectorAll('.v2-answer-text').forEach(el => fitAnswerTextOneLine(el, 21, 8));
             document.querySelectorAll('.v3-answer-text').forEach(el => fitAnswerTextOneLine(el, 21, 8));
+            syncAnswerSideImagesHeight();
         }
 
         function fitAllQuestionAndHintBoxes() {
@@ -2130,20 +2226,29 @@
         function renderV3Time(v3State) {
             const v3Timer = document.getElementById('v3Timer');
             if (!v3Timer || !v3State) return;
-            const t = getCalculatedTime(v3State, 15);
+            const dur = v3State.duration !== undefined ? v3State.duration : 15;
+            const t = getCalculatedTime(v3State, dur);
             v3Timer.textContent = t;
-            if (t > 10) {
-                v3Timer.style.background = 'var(--blue)';
-                v3Timer.style.color = 'white';
-                v3Timer.style.fontWeight = 'bold';
-            } else if (t > 5) {
-                v3Timer.style.background = 'var(--yellow)';
-                v3Timer.style.color = 'black';
-                v3Timer.style.fontWeight = 'bold';
+            v3Timer.style.fontWeight = 'bold';
+            if (dur === 20) {
+                if (t > 10) {
+                    v3Timer.style.background = '#0000ff';
+                    v3Timer.style.color = '#ffffff';
+                } else {
+                    v3Timer.style.background = '#ff0000';
+                    v3Timer.style.color = '#ffffff';
+                }
             } else {
-                v3Timer.style.background = 'var(--red)';
-                v3Timer.style.color = 'white';
-                v3Timer.style.fontWeight = 'bold';
+                if (t > 10) {
+                    v3Timer.style.background = 'var(--blue)';
+                    v3Timer.style.color = 'white';
+                } else if (t > 5) {
+                    v3Timer.style.background = 'var(--yellow)';
+                    v3Timer.style.color = 'black';
+                } else {
+                    v3Timer.style.background = 'var(--red)';
+                    v3Timer.style.color = 'white';
+                }
             }
         }
 
@@ -2295,6 +2400,21 @@
                     });
                 }
                 renderV1AnswersViewer(names, state.v1State.answers);
+
+                // V1 Chung 10s Sound Sync fallback (in case playAudio event was missed or Viewer joined mid-countdown)
+                if (state.v1State.chungIsRunning && state.v1State.chungStartTime) {
+                    const chungDur = state.v1State.chungDuration !== undefined ? state.v1State.chungDuration : 10;
+                    const chungElapsed = Math.max(0, (getServerTime() - state.v1State.chungStartTime) / 1000);
+                    const chungRem = Math.max(0, chungDur - chungElapsed);
+                    if (Math.ceil(chungRem) > 0 && state.v1State.chungStartTime !== lastChungSoundStartTime) {
+                        const recentlyTriggered = (Date.now() - (lastPlayTimestamps['10s.mp3'] || 0)) < 1500;
+                        const chungAudio = audioCache['10s.mp3'];
+                        lastChungSoundStartTime = state.v1State.chungStartTime;
+                        if (!recentlyTriggered && (!chungAudio || chungAudio.paused)) {
+                            playSound({ name: '10s.mp3', seekTime: chungElapsed });
+                        }
+                    }
+                }
             }
 
             // V2 State
@@ -2412,6 +2532,7 @@
 
             // Auto fit V1 and V3 questions and hints
             fitAllQuestionAndHintBoxes();
+            syncAnswerSideImagesHeight();
         }
 
         function renderV1AnswersViewer(names, answers) {
@@ -2640,15 +2761,12 @@
         }
 
         function formatV4BoardBtnTextViewer(btn, slotIdx) {
-            const numLabel = btn.number ? String(btn.number).trim() : String(slotIdx + 1);
             const pRaw = btn.plusPoints !== undefined && btn.plusPoints !== null ? String(btn.plusPoints).trim() : '';
             const mRaw = btn.minusPoints !== undefined && btn.minusPoints !== null ? String(btn.minusPoints).trim() : '';
             const pStr = pRaw ? (pRaw.startsWith('+') ? pRaw : `+${pRaw}`) : '';
             const mStr = mRaw ? (mRaw.startsWith('-') ? mRaw : `-${mRaw}`) : '';
-            if (pStr && mStr) return `Câu ${numLabel} (${pStr} / ${mStr})`;
-            if (pStr) return `Câu ${numLabel} (${pStr})`;
-            if (mStr) return `Câu ${numLabel} (${mStr})`;
-            return `Câu ${numLabel}`;
+            if (pStr && mStr) return `${pStr} ${mStr}`;
+            return pStr || mStr || '';
         }
 
         function renderV4BoardViewer(v4State) {

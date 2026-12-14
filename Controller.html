@@ -914,10 +914,10 @@
         }
 
         .v2-answers-side-img, .v3-answers-side-img {
-            max-width: 180px;
-            max-height: 420px;
+            height: 520px;
             width: auto;
-            height: auto;
+            max-width: none;
+            max-height: none;
             object-fit: contain;
             flex-shrink: 0;
         }
@@ -1351,7 +1351,9 @@
             </div>
 
             <div class="controls">
+                <button style="background: var(--pink); color: #000000;" onclick="sendSound('Chuẩn-bị.mp3')">Nhạc chuẩn bị</button>
                 <button id="showV1QBtn" style="background:yellow; color:black;" onclick="showV1Question()">Hiện câu hỏi</button>
+                <button id="showV1AnsBtn" style="background: var(--blue); color: var(--white);" onclick="showV1Options()">Hiện đáp án</button>
                 <button id="startBtn" class="btn-start" onclick="v1Start()">Bắt đầu</button>
                 <button id="correctBtn" class="btn-correct" onclick="v1Correct()">Đúng</button>
                 <button id="wrongBtn" class="btn-wrong" onclick="v1Wrong()">Sai</button>
@@ -1431,12 +1433,16 @@
             </div>
 
             <div class="controls">
+                <button style="background: var(--pink); color: #000000;" onclick="sendSound('Chuẩn-bị.mp3')">Nhạc chuẩn bị</button>
                 <button style="background:purple; color:white;" onclick="v1ChungShowQuestion()">Hiện câu hỏi</button>
                 <button style="background:aqua; color:black;" onclick="v1ChungStart10s()">10 giây</button>
                 <button style="background:blue; color:white;" onclick="switchView('v1_answers')">V1 Hiện đáp án</button>
                 <button style="background:red; color:white;" onclick="v1ChungCloseQuestion()">Đóng câu hỏi</button>
                 <button style="background:purple; color:white;" onclick="setV1ChungGraphic(true)">Hiện graphic câu hỏi</button>
                 <button style="background:black; color:white;" onclick="setV1ChungGraphic(false)">Ẩn graphic câu hỏi</button>
+                <button style="background: var(--yellow); color: var(--black);" onclick="sendSound('Nhân-đôi.mp3')">Nhạc nhân đôi</button>
+                <button style="background: var(--red); color: var(--white);" onclick="sendSound('Chia-đôi.mp3')">Nhạc chia đôi</button>
+                <button style="background: var(--green); color: var(--white);" onclick="sendSound('Bảo-toàn-điểm.mp3')">Nhạc bảo toàn điểm</button>
             </div>
         </div>
 
@@ -1793,6 +1799,7 @@
                     <button style="background:green; color:white;" onclick="openV3Input()">Nhập đáp án</button>
                     <button style="background:purple; color:white;" onclick="openV3Show()">Hiện đáp án (Chuyển View Viewer)</button>
                     <button style="background:#39ff14; color:black;" onclick="v3Start()">Bắt đầu (15s)</button>
+                    <button style="background:#0000ff; color:white;" onclick="v3Start20s()">20s</button>
                     <button style="background:red; color:white;" onclick="v3Close()">Đóng câu hỏi</button>
                     <button style="background:yellow; color:black;" onclick="v3ShowQuestion7()">Hiện câu số 7</button>
                     <button style="background:aqua; color:black;" onclick="switchView('v3_board')">V3 Bảng</button>
@@ -2372,7 +2379,7 @@
             opening: true, players: true,
             v1_rieng: false, v1_chung: false, v1_answers: true,
             v2: true, v2_answers: true,
-            v2_board: true, v3_board: true, v3: false, v3_answers: true, v4_board: true, v4: true, v4_answers: true, vqphu: true,
+            v2_board: true, v3_board: true, v3: false, v3_answers: true, v4_board: true, v4: false, v4_answers: true, vqphu: true,
             vqphu_answers: true, scoreboard: true
         };
 
@@ -2581,6 +2588,9 @@
                     else btn.classList.add('off');
                 }
             }
+            if (visible) {
+                sendSound('Mở-khung-câu-hỏi.mp3');
+            }
             socket.emit('toggleGraphic', { view: 'v1_rieng', visible: visible });
             syncFullStateToServer();
         }
@@ -2594,6 +2604,9 @@
                     if (visible) btn.classList.remove('off');
                     else btn.classList.add('off');
                 }
+            }
+            if (visible) {
+                sendSound('Mở-khung-câu-hỏi.mp3');
             }
             socket.emit('toggleGraphic', { view: 'v1_chung', visible: visible });
             syncFullStateToServer();
@@ -2723,6 +2736,7 @@
             if (view === 'v4_answers') renderV4AnswersPreview();
             if (view === 'vqphu_answers') renderVQPhuAnswersPreview();
             if (view === 'scoreboard') renderFullScoreboard();
+            requestAnimationFrame(syncControllerAnswerSideImagesHeight);
 
             // Sync graphic button text
             const isGraphicOn = viewGraphics[view] !== false;
@@ -3278,6 +3292,19 @@
             const q = round1Data[currentPlayer] ? round1Data[currentPlayer][questionIndex[currentPlayer]] : null;
             if (!q) return showPopup("Chưa có dữ liệu câu hỏi cho người chơi này!");
             document.getElementById('qText').textContent = `Câu ${questionIndex[currentPlayer] + 1}/${totalQ}: ${q.question}`;
+            renderV1Options([]);
+            fitAllQuestionAndHintBoxes();
+            syncFullStateToServer();
+        }
+
+        function showV1Options() {
+            if (currentPlayer === null) return showPopup("Chưa chọn người chơi có lượt!");
+            const totalQ = getV1TotalQuestions(currentPlayer);
+            if (isV1Ended || questionIndex[currentPlayer] >= totalQ) {
+                return showPopup("Lượt chơi đã kết thúc!");
+            }
+            const q = round1Data[currentPlayer] ? round1Data[currentPlayer][questionIndex[currentPlayer]] : null;
+            if (!q) return showPopup("Chưa có dữ liệu câu hỏi cho người chơi này!");
             renderV1Options(q.options || []);
             fitAllQuestionAndHintBoxes();
             syncFullStateToServer();
@@ -3441,7 +3468,7 @@
                 ans: '',
                 time: ''
             }));
-            sendSound('10s Nhập cuộc.mp3');
+            sendSound('10s.mp3');
             socket.emit('setPlayerInteraction', {
                 answer: { open: true, round: 'v1_chung', startTime: v1ChungStartTime, duration: 10 }
             });
@@ -3477,7 +3504,7 @@
             const wasRunning = v1ChungIsRunning;
             clearInterval(v1ChungInterval);
             v1ChungInterval = null;
-            if (wasRunning) stopSound('10s Nhập cuộc.mp3');
+            if (wasRunning) stopSound('10s.mp3');
             const el1 = document.getElementById('v1ChungQText1');
             const el2 = document.getElementById('v1ChungQText2');
             const hadQuestion = (el1 && el1.textContent.trim() !== "") || (el2 && el2.textContent.trim() !== "");
@@ -3592,6 +3619,17 @@
                 }
                 targetEl.style.fontSize = size + 'px';
             }
+        }
+
+        function syncControllerAnswerSideImagesHeight() {
+            document.querySelectorAll('.v2-answers-container, .v3-answers-container').forEach(container => {
+                const img = container.querySelector('.v2-answers-side-img, .v3-answers-side-img');
+                const list = container.querySelector('.v2-answers-list, .v3-answers-list');
+                if (img && list && list.offsetHeight > 0) {
+                    img.style.height = list.offsetHeight + 'px';
+                    img.style.width = 'auto';
+                }
+            });
         }
 
         function renderV2AnswersPreview() {
@@ -3960,18 +3998,28 @@
         }
 
         // V3 Controls
-        function applyV3TimerColor(t) {
+        function applyV3TimerColor(t, dur = v3Duration) {
             const el = document.getElementById('v3Timer');
             if (!el) return;
-            if (t > 10) {
-                el.style.background = 'var(--blue)';
-                el.style.color = 'white';
-            } else if (t > 5) {
-                el.style.background = 'var(--yellow)';
-                el.style.color = 'black';
+            if (dur === 20) {
+                if (t > 10) {
+                    el.style.background = '#0000ff';
+                    el.style.color = '#ffffff';
+                } else {
+                    el.style.background = '#ff0000';
+                    el.style.color = '#ffffff';
+                }
             } else {
-                el.style.background = 'var(--red)';
-                el.style.color = 'white';
+                if (t > 10) {
+                    el.style.background = 'var(--blue)';
+                    el.style.color = 'white';
+                } else if (t > 5) {
+                    el.style.background = 'var(--yellow)';
+                    el.style.color = 'black';
+                } else {
+                    el.style.background = 'var(--red)';
+                    el.style.color = 'white';
+                }
             }
         }
 
@@ -4021,18 +4069,20 @@
             syncFullStateToServer();
         }
 
-        function v3Start() {
-            v3Timer = 15;
-            v3Duration = 15;
+        function startV3Countdown(durationSec, soundFile) {
+            clearInterval(v3Interval);
+            stopSound('15s Đối đầu.mp3');
+            stopSound('20s câu 7.mp3');
+            v3Timer = durationSec;
+            v3Duration = durationSec;
             v3StartTime = getServerTime();
             v3IsRunning = true;
             const timerEl = document.getElementById('v3Timer');
             if (timerEl) timerEl.textContent = v3Timer;
-            applyV3TimerColor(v3Timer);
-            sendSound('15s Đối đầu.mp3');
-            clearInterval(v3Interval);
+            applyV3TimerColor(v3Timer, durationSec);
+            sendSound(soundFile);
             socket.emit('setPlayerInteraction', {
-                answer: { open: true, round: 'v3', startTime: v3StartTime, duration: 15 }
+                answer: { open: true, round: 'v3', startTime: v3StartTime, duration: durationSec }
             });
             v3Interval = setInterval(() => {
                 const elapsed = (getServerTime() - v3StartTime) / 1000;
@@ -4042,7 +4092,7 @@
                 if (nextSec !== v3Timer) {
                     v3Timer = nextSec;
                     if (timerEl) timerEl.textContent = v3Timer;
-                    applyV3TimerColor(v3Timer);
+                    applyV3TimerColor(v3Timer, durationSec);
                     syncFullStateToServer();
                 }
                 if (rem <= 0) {
@@ -4050,20 +4100,31 @@
                     v3IsRunning = false;
                     clearInterval(v3Interval);
                     socket.emit('setPlayerInteraction', {
-                        answer: { open: false, round: 'v3', startTime: 0, duration: 15 }
+                        answer: { open: false, round: 'v3', startTime: 0, duration: durationSec }
                     });
                     if (timerEl) timerEl.textContent = 0;
-                    applyV3TimerColor(0);
+                    applyV3TimerColor(0, durationSec);
                     syncFullStateToServer();
                 }
             }, 25);
             syncFullStateToServer();
         }
 
+        function v3Start() {
+            startV3Countdown(15, '15s Đối đầu.mp3');
+        }
+
+        function v3Start20s() {
+            startV3Countdown(20, '20s câu 7.mp3');
+        }
+
         function v3Close() {
             const wasRunning = v3IsRunning;
             clearInterval(v3Interval);
-            if (wasRunning) stopSound('15s Đối đầu.mp3');
+            if (wasRunning) {
+                stopSound('15s Đối đầu.mp3');
+                stopSound('20s câu 7.mp3');
+            }
             v3Timer = 15;
             v3Duration = 15;
             v3StartTime = 0;
@@ -4079,7 +4140,7 @@
             if (qEl) { qEl.textContent = ""; qEl.classList.remove('revealed'); }
             const timerEl = document.getElementById('v3Timer');
             if (timerEl) timerEl.textContent = v3Timer;
-            applyV3TimerColor(v3Timer);
+            applyV3TimerColor(v3Timer, 15);
             for (let i = 0; i < 5; i++) {
                 v3Answers[i].ans = '';
                 v3Answers[i].time = '';
@@ -4264,7 +4325,7 @@
             const mRaw = q.minusPoints !== undefined && q.minusPoints !== null ? String(q.minusPoints).trim() : '';
             const pStr = pRaw ? (pRaw.startsWith('+') ? pRaw : `+${pRaw}`) : '';
             const mStr = mRaw ? (mRaw.startsWith('-') ? mRaw : `-${mRaw}`) : '';
-            if (pStr && mStr) return `${pStr} / ${mStr}`;
+            if (pStr && mStr) return `${pStr} ${mStr}`;
             return pStr || mStr || '';
         }
 
@@ -4489,15 +4550,12 @@
         }
 
         function formatV4BoardBtnText(btn, slotIdx) {
-            const numLabel = btn.number ? String(btn.number).trim() : String(slotIdx + 1);
             const pRaw = btn.plusPoints !== undefined && btn.plusPoints !== null ? String(btn.plusPoints).trim() : '';
             const mRaw = btn.minusPoints !== undefined && btn.minusPoints !== null ? String(btn.minusPoints).trim() : '';
             const pStr = pRaw ? (pRaw.startsWith('+') ? pRaw : `+${pRaw}`) : '';
             const mStr = mRaw ? (mRaw.startsWith('-') ? mRaw : `-${mRaw}`) : '';
-            if (pStr && mStr) return `Câu ${numLabel} (${pStr} / ${mStr})`;
-            if (pStr) return `Câu ${numLabel} (${pStr})`;
-            if (mStr) return `Câu ${numLabel} (${mStr})`;
-            return `Câu ${numLabel}`;
+            if (pStr && mStr) return `${pStr} ${mStr}`;
+            return pStr || mStr || '';
         }
 
         function renderV4BoardController() {
@@ -4569,7 +4627,7 @@
             v4Topic = v4Questions[qIdx].category || '';
             v4Coeff = formatV4CoeffText(v4Questions[qIdx]);
             updateV4InfoBoxUI();
-            sendSound('ChonOCauhoi.mp3');
+            sendSound('GoiY.mp3');
             renderV4BoardController();
             syncFullStateToServer();
         }
@@ -4640,6 +4698,15 @@
             });
             updateV4AnswerStatusUI(false);
             updateV4StarStatusUI(false);
+            viewGraphics.v4 = false;
+            if (currentView === 'v4') {
+                const btn = document.getElementById('graphicToggleBtn');
+                if (btn) {
+                    btn.textContent = "Graphic: ẨN";
+                    btn.classList.add('off');
+                }
+            }
+            socket.emit('toggleGraphic', { view: 'v4', visible: false });
             renderV4BoardController();
             socket.emit('closeQuestion', { round: 'v4' });
             syncFullStateToServer();
